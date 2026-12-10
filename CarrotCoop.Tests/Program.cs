@@ -94,6 +94,8 @@ internal static class Program
         Kicking();
         RealUdp();
         JoinStrings();
+        JoinProbeRules();
+        UpdateChannelRules();
         Console.WriteLine(_failures == 0 ? "\nAll tests passed." : $"\n{_failures} test(s) failed.");
         return _failures == 0 ? 0 : 1;
     }
@@ -880,5 +882,30 @@ internal static class Program
         Check(JoinString.Parse("+connect_lobby 123") == 0 && JoinString.Parse("") == 0 && JoinString.Parse(null) == 0,
               "Other connect strings are ignored");
         Check(JoinString.Parse("+carrotcoop_join 12345") == 0, "A number that isn't a SteamID is rejected");
+    }
+
+    private static void JoinProbeRules()
+    {
+        Console.WriteLine("-- Steam join handshake");
+        var host = new Link(76561198000000001UL);
+        Check(Peer.NeedsJoinProbe(NetMode.Join, host, 10, 10), "Joiner knocks when the retry interval elapses");
+        Check(!Peer.NeedsJoinProbe(NetMode.Join, host, 9.99, 10), "Joiner waits for the next retry");
+        Check(!Peer.NeedsJoinProbe(NetMode.Host, host, 10, 10), "Host does not use the joiner retry");
+        Check(!Peer.NeedsJoinProbe(NetMode.Join, null, 10, 10), "Missing host link is ignored");
+        host.RemoteSession = 42;
+        Check(!Peer.NeedsJoinProbe(NetMode.Join, host, 10, 10), "Knocking stops after the host answers");
+    }
+
+    private static void UpdateChannelRules()
+    {
+        Console.WriteLine("-- Update channel");
+        Check(CarrotCoop.Updater.UpdateChannel.NormalizeRepository("kaesoclarus/CarrotCoop") == "ADAKASHI/CarrotCoop",
+              "The original release channel moves to this build's channel");
+        Check(CarrotCoop.Updater.UpdateChannel.NormalizeRepository(" kaesoclarus/CarrotCoop ") == "ADAKASHI/CarrotCoop",
+              "Migration ignores surrounding whitespace");
+        Check(CarrotCoop.Updater.UpdateChannel.NormalizeRepository("someone/CustomFork") == "someone/CustomFork",
+              "A custom update channel is preserved");
+        Check(CarrotCoop.Updater.UpdateChannel.NormalizeRepository(" ") == "ADAKASHI/CarrotCoop",
+              "An empty channel falls back to this build's channel");
     }
 }

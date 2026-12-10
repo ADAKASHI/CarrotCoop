@@ -30,6 +30,8 @@ internal sealed unsafe class SteamPeer : Peer
     private const int MsgPeerOffset = 16;            //                          .m_identityPeer
     private const int SendUnreliableNoNagleAutoRestart = 1 | 32;
     private const int ConfigCallbackSessionRequest = 204; // k_ESteamNetworkingConfig_Callback_MessagesSessionRequest
+    private const int ConfigCallbackSessionFailed = 205;  // k_ESteamNetworkingConfig_Callback_MessagesSessionFailed
+    private const double JoinProbeEvery = 1.0;
     private const int FriendFlagImmediate = 4;
     private const int RelationshipFriend = 3;
     private const int Channel = 0;
@@ -54,7 +56,7 @@ internal sealed unsafe class SteamPeer : Peer
     private IntPtr _user, _friends, _utils, _msgs, _netUtils, _apps;
     private ulong _me, _host, _pendingJoin;
     private uint _appId;
-    private double _nextInitTry, _nextResolve, _nextPresence, _nextFriendScan;
+    private double _nextInitTry, _nextResolve, _nextPresence, _nextFriendScan, _nextJoinProbe, _nextSendLog;
     private bool _warnedResolve;
     private string _presenceState;
     private List<(ulong, string)> _hostingFriends = new();
@@ -132,6 +134,8 @@ internal sealed unsafe class SteamPeer : Peer
 
         delegate* unmanaged[Cdecl]<IntPtr, void> cb = &OnSessionRequest;
         bool hooked = SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValuePtr(_netUtils, ConfigCallbackSessionRequest, (IntPtr)cb);
+        delegate* unmanaged[Cdecl]<IntPtr, void> failed = &OnSessionFailed;
+        hooked &= SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValuePtr(_netUtils, ConfigCallbackSessionFailed, (IntPtr)failed);
 
         // Steam's own launch parameters (steam://run/<app>//<args>) are another place a join request can arrive.
         if (Auto && _pendingJoin == 0 && _apps != IntPtr.Zero)
@@ -190,14 +194,20 @@ internal sealed unsafe class SteamPeer : Peer
                     if (Find(f) == null) SendTo((object)f, Probe);
         }
 
+        if (Mode == NetMode.Join && _host != 0 && NeedsJoinProbe(Mode, Find(_host), now, _nextJoinProbe))
+        {
+            SendTo(_host, Probe);
+            _nextJoinProbe = now + JoinProbeEvery;
+        }
+
         UpdatePresence(now);
         Receive();
         base.Tick(); // drops joiners that went silent
     }
 
     /// <summary>
-    /// On the main menu: get Steam ready and keep the list of friends who are hosting up to date. Nothing else (no
-    /// packets, no "Join Game" entry for us) until a world is loaded.
+    /// On the main menu: keep Steam sessions and hosting presence alive so an incoming join is answered even before
+    /// the host loads a world. World snapshots wait until the host's own game is ready.
     /// </summary>
     public void MenuTick()
     {
@@ -213,6 +223,9 @@ internal sealed unsafe class SteamPeer : Peer
             _nextFriendScan = now + 3;
             ScanFriends(out _);
         }
+        UpdatePresence(now);
+        Receive();
+        base.Tick();
     }
 
     /// <summary>A join waiting for the world to load (from the command line, an invite or the menu prompt).</summary>
@@ -256,6 +269,8 @@ internal sealed unsafe class SteamPeer : Peer
     {
         _host = id;
         Connect((object)id);
+        SendTo(id, Probe);
+        _nextJoinProbe = Now + JoinProbeEvery;
         HostFull = false;
         Status = $"Steam: joining {FriendName(id)}";
         _nextPresence = 0;
@@ -293,7 +308,15 @@ internal sealed unsafe class SteamPeer : Peer
         new Span<byte>(identity, IdentitySize).Clear();
         SteamAPI_SteamNetworkingIdentity_SetSteamID64(identity, id);
         fixed (byte* p = data)
-            SteamAPI_ISteamNetworkingMessages_SendMessageToUser(_msgs, identity, p, (uint)data.Length, SendUnreliableNoNagleAutoRestart, Channel);
+        {
+            int result = SteamAPI_ISteamNetworkingMessages_SendMessageToUser(_msgs, identity, p, (uint)data.Length, SendUnreliableNoNagleAutoRestart, Channel);
+            if (result != 1 && Now >= _nextSendLog)
+            {
+                int state = SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo(_msgs, identity, IntPtr.Zero, IntPtr.Zero);
+                Plugin.Logger.LogWarning($"Steam send to {FriendName(id)} ({id}) returned {result}; session state {state}. Retrying.");
+                _nextSendLog = Now + 10;
+            }
+        }
     }
 
     // ---- Rich presence: the "Join Game" entry in friends' Steam lists ----------------------------------
@@ -355,6 +378,25 @@ internal sealed unsafe class SteamPeer : Peer
             bool accept = self.Mode == NetMode.Join ? from == self._host : self._allowStrangers || friend;
             if (accept) SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(self._msgs, identity);
             Plugin.Logger.LogInfo($"Steam session request from {self.FriendName(from)} ({from}): {(accept ? "accepted" : "ignored")}");
+        }
+        catch { /* never throw into native code */ }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static void OnSessionFailed(IntPtr info)
+    {
+        try
+        {
+            var self = _instance;
+            if (self == null || !self.Ready) return;
+            ulong from = SteamAPI_SteamNetworkingIdentity_GetSteamID64((byte*)info);
+            if (from == 0) return;
+            Plugin.Logger.LogWarning($"Steam session with {self.FriendName(from)} ({from}) failed; the handshake will retry.");
+            if (self.Mode == NetMode.Join && from == self._host)
+            {
+                self.Status = $"Steam: connection to {self.FriendName(from)} failed; retrying";
+                self._nextJoinProbe = 0;
+            }
         }
         catch { /* never throw into native code */ }
     }
@@ -457,7 +499,11 @@ internal sealed unsafe class SteamPeer : Peer
     public override void Dispose()
     {
         if (_instance == this) _instance = null;
-        if (_netUtils != IntPtr.Zero) SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValuePtr(_netUtils, ConfigCallbackSessionRequest, IntPtr.Zero);
+        if (_netUtils != IntPtr.Zero)
+        {
+            SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValuePtr(_netUtils, ConfigCallbackSessionRequest, IntPtr.Zero);
+            SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValuePtr(_netUtils, ConfigCallbackSessionFailed, IntPtr.Zero);
+        }
         if (_friends != IntPtr.Zero) SteamAPI_ISteamFriends_ClearRichPresence(_friends);
     }
 
@@ -490,6 +536,7 @@ internal sealed unsafe class SteamPeer : Peer
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool SteamAPI_ISteamUtils_IsOverlayEnabled(IntPtr self);
     [DllImport(Lib)] private static extern int SteamAPI_ISteamNetworkingMessages_SendMessageToUser(IntPtr self, byte* identity, byte* data, uint size, int flags, int channel);
+    [DllImport(Lib)] private static extern int SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo(IntPtr self, byte* identity, IntPtr connectionInfo, IntPtr quickStatus);
     [DllImport(Lib)] private static extern int SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel(IntPtr self, int channel, IntPtr* messages, int max);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(IntPtr self, byte* identity);

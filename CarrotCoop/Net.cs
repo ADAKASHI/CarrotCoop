@@ -350,6 +350,8 @@ internal abstract class Peer : IDisposable
 
     /// <summary>"QCP0": a bare hello used to open a Steam session. Carries nothing.</summary>
     public static readonly byte[] Probe = { (byte)'Q', (byte)'C', (byte)'P', (byte)'0' };
+    internal static bool NeedsJoinProbe(NetMode mode, Link host, double now, double nextProbe) =>
+        mode == NetMode.Join && host != null && host.RemoteSession == 0 && now >= nextProbe;
     private const uint PingMagic = 0x30494351, PongMagic = 0x31494351; // "QCI0" / "QCI1" + our send time
     private const uint ByeMagic = 0x31455942; // "BYE1" + session: the host is leaving (HostLeave)
 

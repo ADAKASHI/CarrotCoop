@@ -1,5 +1,8 @@
 # CarrotCoop
 
+> This build uses [ADAKASHI/CarrotCoop](https://github.com/ADAKASHI/CarrotCoop) as its automatic-update channel.
+> Version 0.20.2 also includes Steam handshake retry and main-menu hosting fixes.
+
 An unofficial co-op mod for **Quadrillion Carrots**: play together with up to 7 friends (8 players) over
 Steam. One player hosts; friends join from their Steam friends list. No port forwarding, no
 settings to edit.

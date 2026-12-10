@@ -34,8 +34,7 @@ public class Updater : BasePatcher
         try
         {
             var auto = Config.Bind("Updates", "AutoUpdate", true, "Check for a newer CarrotCoop when the game starts and install it.");
-            var repo = Config.Bind("Updates", "Repository", "kaesoclarus/CarrotCoop", "GitHub repository the updates come from (owner/name).");
-            InteropRefresh.Run(Log, repo.Value.Trim(), auto.Value);
+            InteropRefresh.Run(Log, Repository().Value, auto.Value);
         }
         catch (Exception e) { Log.LogWarning($"Couldn't check whether the game was updated: {e.Message}"); }
     }
@@ -46,11 +45,24 @@ public class Updater : BasePatcher
         catch (Exception e) { Log.LogWarning($"Couldn't check for a CarrotCoop update: {e.Message}"); }
     }
 
+    private ConfigEntry<string> Repository()
+    {
+        var repo = Config.Bind("Updates", "Repository", UpdateChannel.DefaultRepository,
+            "GitHub repository the updates come from (owner/name).");
+        var normalized = UpdateChannel.NormalizeRepository(repo.Value);
+        if (repo.Value != normalized)
+        {
+            repo.Value = normalized;
+            Config.Save();
+        }
+        return repo;
+    }
+
     private void Run()
     {
         var auto = Config.Bind("Updates", "AutoUpdate", true, "Check for a newer CarrotCoop when the game starts and install it.");
         var testing = Config.Bind("Updates", "IncludeTesting", true, "Also install testing (pre-release) versions.");
-        var repo = Config.Bind("Updates", "Repository", "kaesoclarus/CarrotCoop", "GitHub repository the updates come from (owner/name).");
+        var repo = Repository();
         CleanUpOld();
         if (!auto.Value) { Log.LogInfo("Automatic updates are off (Updates/AutoUpdate)."); return; }
 
