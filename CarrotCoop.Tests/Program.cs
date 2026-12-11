@@ -97,6 +97,7 @@ internal static class Program
         JoinProbeRules();
         HostTimeoutRules();
         SteamSessionRules();
+        LanDiscoveryRules();
         UpdateChannelRules();
         Console.WriteLine(_failures == 0 ? "\nAll tests passed." : $"\n{_failures} test(s) failed.");
         return _failures == 0 ? 0 : 1;
@@ -919,6 +920,17 @@ internal static class Program
         Check(Peer.AcceptsSteamSession(NetMode.Host, 0, stranger, false, true), "Host accepts a stranger when enabled");
         Check(Peer.AcceptsSteamSession(NetMode.Join, host, host, true, false), "Guest accepts the chosen host");
         Check(!Peer.AcceptsSteamSession(NetMode.Join, host, stranger, true, false), "Guest rejects another peer");
+    }
+
+    private static void LanDiscoveryRules()
+    {
+        Console.WriteLine("-- Radmin UDP discovery");
+        var packet = LanDiscovery.Encode("ЛЕХА");
+        Check(LanDiscovery.TryDecode(packet, out string name) && name == "ЛЕХА", "Discovery packet round-trips a host name");
+        Check(!LanDiscovery.TryDecode(Peer.Probe, out _), "Steam probes are not discovery packets");
+        Check(!LanDiscovery.TryDecode(packet[..^1], out _), "Truncated discovery packets are rejected");
+        Check(!LanDiscovery.TryDecode(new byte[] { 1, 2, 3 }, out _), "Short invalid packets are rejected");
+        Check(LanDiscovery.TryDecode(LanDiscovery.Encode(new string('x', 100)), out _), "Long names are bounded and decodable");
     }
 
     private static void UpdateChannelRules()

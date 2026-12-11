@@ -103,6 +103,7 @@ internal static class MenuJoinPatch
         SaveSlots.MenuTick();
         try { TextChat.Watchdog(); } catch { }
         try { HostLeave.MenuResume(); } catch (Exception e) { Plugin.Logger.LogError($"Host left: {e.Message}"); }
+        LanJoin.Tick();
         MenuJoin.Tick();
     }
 }

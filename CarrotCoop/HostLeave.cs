@@ -88,6 +88,7 @@ internal static class HostLeave
         _resumeReadyAt = 0;
         net.HostSaidBye = 0;
         if (net is SteamPeer steam) steam.LeaveHost();
+        else if (net is UdpPeer udp) udp.LeaveHost();
         try { Game.State.LoadMenu(false); }
         catch (Exception e)
         {

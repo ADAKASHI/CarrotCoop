@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Threading;
 
@@ -624,13 +625,40 @@ internal sealed class UdpPeer : Peer
     private readonly Socket _socket;
     private readonly Thread _thread;
     private volatile bool _running = true;
+    private readonly bool _auto;
+    private readonly int _port;
+    private readonly HashSet<IPAddress> _localAddresses = new();
+    private readonly HashSet<IPAddress> _broadcastAddresses = new();
+    private readonly ConcurrentQueue<(IPEndPoint From, string Name, double At)> _discoveryPackets = new();
+    private readonly Dictionary<IPEndPoint, (string Name, double At)> _hosts = new();
+    private double _nextDiscovery;
+
+    public bool Auto => _auto;
+    public bool IsReady => true;
+    public bool Busy => Mode == NetMode.Join || Links.Count > 0;
+    public override string LocalName => Environment.UserName;
+
+    public IReadOnlyList<(IPEndPoint EndPoint, string Name)> HostingFriends
+    {
+        get
+        {
+            PruneHosts();
+            var result = new List<(IPEndPoint, string)>();
+            foreach (var (endpoint, host) in _hosts) result.Add((endpoint, host.Name));
+            result.Sort((a, b) => string.Compare(a.Item2, b.Item2, StringComparison.OrdinalIgnoreCase));
+            return result;
+        }
+    }
 
     public UdpPeer(NetMode mode, int port, string hostAddress)
     {
-        Mode = mode;
-        _socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        _auto = mode == NetMode.Auto;
+        _port = port;
+        Mode = _auto ? NetMode.Host : mode;
+        _socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { EnableBroadcast = true };
         // Stop Windows from failing the next receive with WSAECONNRESET when a send hits a closed port.
         try { _socket.IOControl(-1744830452 /* SIO_UDP_CONNRESET */, new byte[] { 0 }, null); } catch { }
+        ReadNetworkAddresses();
 
         switch (mode)
         {
@@ -640,6 +668,7 @@ internal sealed class UdpPeer : Peer
                 Connect(_socket.LocalEndPoint);
                 Status = $"echo on {_socket.LocalEndPoint}";
                 break;
+            case NetMode.Auto:
             case NetMode.Host:
                 _socket.Bind(new IPEndPoint(IPAddress.Any, port));
                 Status = $"hosting on UDP port {port}";
@@ -661,6 +690,88 @@ internal sealed class UdpPeer : Peer
         _thread.Start();
     }
 
+    private void ReadNetworkAddresses()
+    {
+        _localAddresses.Add(IPAddress.Loopback);
+        _broadcastAddresses.Add(IPAddress.Broadcast);
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                foreach (var address in nic.GetIPProperties().UnicastAddresses)
+                {
+                    if (address.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                    _localAddresses.Add(address.Address);
+                    if (address.IPv4Mask == null) continue;
+                    byte[] ip = address.Address.GetAddressBytes(), mask = address.IPv4Mask.GetAddressBytes();
+                    if (ip.Length != 4 || mask.Length != 4) continue;
+                    var broadcast = new byte[4];
+                    for (int i = 0; i < 4; i++) broadcast[i] = (byte)(ip[i] | ~mask[i]);
+                    _broadcastAddresses.Add(new IPAddress(broadcast));
+                }
+            }
+        }
+        catch { }
+    }
+
+    public bool JoinFriend(IPEndPoint host)
+    {
+        if (!_auto || host == null) return false;
+        ClearLinks();
+        Mode = NetMode.Join;
+        Connect(host);
+        Status = $"joining {host} over LAN";
+        Plugin.Logger.LogInfo($"Joining discovered LAN host {host}.");
+        return true;
+    }
+
+    public void LeaveHost()
+    {
+        if (!_auto || Mode != NetMode.Join) return;
+        ClearLinks();
+        Mode = NetMode.Host;
+        Status = $"hosting on UDP port {_port}";
+    }
+
+    public override void Tick()
+    {
+        DiscoveryTick();
+        base.Tick();
+    }
+
+    public void MenuTick() => Tick();
+
+    private void DiscoveryTick()
+    {
+        double now = Now;
+        if (Mode == NetMode.Host && now >= _nextDiscovery)
+        {
+            _nextDiscovery = now + 2;
+            var packet = LanDiscovery.Encode(Environment.UserName);
+            foreach (var address in _broadcastAddresses)
+            {
+                var endpoint = new IPEndPoint(address, _port);
+                SendTo(endpoint, packet);
+            }
+        }
+
+        while (_discoveryPackets.TryDequeue(out var packet))
+        {
+            if (_localAddresses.Contains(packet.From.Address)) continue;
+            _hosts[packet.From] = (packet.Name, packet.At);
+        }
+        PruneHosts();
+    }
+
+    private void PruneHosts()
+    {
+        var expired = new List<IPEndPoint>();
+        foreach (var (endpoint, host) in _hosts)
+            if (Now - host.At > 8) expired.Add(endpoint);
+        foreach (var endpoint in expired) _hosts.Remove(endpoint);
+    }
+
     // Echo talks to its own address, which isn't a new player.
     protected override bool MayCreateLink(object key) => Mode != NetMode.Echo && base.MayCreateLink(key);
 
@@ -675,7 +786,13 @@ internal sealed class UdpPeer : Peer
             catch (SocketException) { continue; }
             catch (ObjectDisposedException) { return; }
             if (n < 4 || buf[0] != (byte)'Q' || buf[1] != (byte)'C') continue;
-            Raw.Enqueue((from, buf.AsSpan(0, n).ToArray(), Now));
+            var packet = buf.AsSpan(0, n).ToArray();
+            if (from is IPEndPoint endpoint && LanDiscovery.TryDecode(packet, out string name))
+            {
+                _discoveryPackets.Enqueue((endpoint, name, Now));
+                continue;
+            }
+            Raw.Enqueue((from, packet, Now));
         }
     }
 

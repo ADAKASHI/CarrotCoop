@@ -46,8 +46,8 @@ public class Plugin : BasePlugin
         Logger = Log;
 
         var mode = Config.Bind("Network", "Mode", NetMode.Auto,
-            "Auto = host your own world; friends join you from their Steam friends list, and when a friend is " +
-            "hosting you can press the join key to join them (no other settings needed). " +
+            "Auto = host your own world; Steam friends can join you, or press the join key to join a friend. " +
+            "With Udp, Auto also discovers and joins hosts on the same LAN/Radmin network. " +
             "Host / Join = fixed role (Join connects to HostAddress). " +
             "Echo = single-PC test: your own position comes back as a ghost 3 m to your side. Off = do nothing.").Value;
         var pingKey = Config.Bind("Network", "PingKey", "MiddleMouse",
@@ -59,7 +59,7 @@ public class Plugin : BasePlugin
             "Auto mode: key that joins the Steam friend shown in the on-screen prompt (a Unity Input System key name).").Value;
         var transport = Config.Bind("Network", "Transport", Transport.Steam,
             "Steam = connect through Steam (no IP or port forwarding; HostAddress is the host's Steam name or " +
-            "SteamID64). Udp = direct connection (HostAddress is an IP; the host may need to forward Port). " +
+            "SteamID64). Udp = LAN/Radmin; Auto discovers hosts, Join uses HostAddress, and Host may need Port " +
             "Echo mode always uses Udp.").Value;
         var port = Config.Bind("Network", "Port", 27555, "UDP port the host listens on (Udp transport only).").Value;
         var host = Config.Bind("Network", "HostAddress", "",
@@ -147,7 +147,7 @@ public class Plugin : BasePlugin
 
         try
         {
-            Net = mode == NetMode.Auto || (transport == Transport.Steam && mode != NetMode.Echo)
+            Net = transport == Transport.Steam && mode != NetMode.Echo
                 ? new SteamPeer(mode, host, allowStrangers)
                 : new UdpPeer(mode, port, host);
         }
@@ -407,7 +407,7 @@ public class Plugin : BasePlugin
                        $"economy sync {(EconomyEnabled ? "on" : "off")}, unlock sync {(UnlocksEnabled ? "on" : "off")}");
     }
 
-    internal const string Version = "0.20.4";
+    internal const string Version = "0.20.5";
 
     /// <summary>The game's code and Unity's (the interop assemblies), as opposed to .NET, BepInEx and Harmony.</summary>
     internal static bool IsGameAssembly(System.Reflection.Assembly a)

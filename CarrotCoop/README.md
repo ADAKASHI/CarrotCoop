@@ -117,6 +117,9 @@ Settings are in `<game folder>\BepInEx\config\local.carrotcoop.cfg` (created the
 
 - **Fixed roles over Steam:** host `Mode = Host`; joiner `Mode = Join` and `HostAddress = <host's Steam name or
   SteamID64>`.
+- **Radmin VPN / LAN discovery:** both set `Transport = Udp` and `Mode = Auto`. Each player advertises a host on the
+  local network; the main menu shows discovered games and **F7** joins the first one. No IP address is needed. If
+  broadcast traffic is blocked, use the fixed roles below instead.
 - **Direct connection without Steam:** both set `Transport = Udp`; host `Mode = Host`; joiner `Mode = Join` and
   `HostAddress = <host's IP>`, both with the same `Port` (default 27555).
   - Same home network: use the host's local IP (`ipconfig` → "IPv4 Address"); allow the game through Windows
@@ -128,7 +131,7 @@ Settings are in `<game folder>\BepInEx\config\local.carrotcoop.cfg` (created the
 
 | Section | Setting | Default | Meaning |
 |---|---|---|---|
-| Network | Mode | Auto | `Auto` (host, and join friends from Steam or with the join key), `Host`, `Join`, `Echo` (single-PC test: your own ghost appears 3 m to your side), `Off` |
+| Network | Mode | Auto | `Auto` (host, and join friends from Steam or discovered Radmin/UDP games), `Host`, `Join`, `Echo` (single-PC test: your own ghost appears 3 m to your side), `Off` |
 | Network | JoinKey | F7 | Auto: the key that joins the friend shown in the prompt |
 | Network | StatusKey | F8 | Shows/hides the status panel |
 | Network | PingKey | MiddleMouse | Drops a ping marker: `MiddleMouse`, `MouseBack`, `MouseForward`, or a key like `F6` |
@@ -151,7 +154,7 @@ Settings are in `<game folder>\BepInEx\config\local.carrotcoop.cfg` (created the
 | Network | OwnWorldWhenHostLeaves | true | When the host leaves, load your own world right away (a new one if you had none) instead of waiting at the main menu |
 | Network | HostSilentSeconds | 45 | How long without the host before giving up on them (10 or more) |
 | Network | NoPause | true | While someone is connected, your pause menu doesn't stop the world, and alt-tabbing doesn't open it |
-| Network | Transport | Steam | Host/Join: `Steam` or `Udp` (direct IP connection). Auto always uses Steam |
+| Network | Transport | Steam | Host/Join: `Steam` or `Udp` (direct IP or automatic LAN/Radmin discovery). Auto uses the selected transport |
 | Network | HostAddress | | Join only. Steam: host's Steam name or SteamID64. Udp: host's IP |
 | Network | AllowStrangers | false | Hosting over Steam: also accept players who aren't your Steam friends |
 | Network | Port | 27555 | Udp only: port the host listens on |
