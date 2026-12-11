@@ -19,7 +19,7 @@ namespace CarrotCoop;
 /// you accepted. Both are covered: a host sends a tiny probe to every Steam friend who is in this game, and a
 /// session-request hook accepts friends (or anyone, if AllowStrangers is on).
 ///
-/// Main thread only: Steam is polled from Tick().
+/// Main thread only: Steam callbacks and messages are polled from Tick()/MenuTick().
 /// </summary>
 internal sealed unsafe class SteamPeer : Peer
 {
@@ -56,7 +56,7 @@ internal sealed unsafe class SteamPeer : Peer
     private IntPtr _user, _friends, _utils, _msgs, _netUtils, _apps;
     private ulong _me, _host, _pendingJoin;
     private uint _appId;
-    private double _nextInitTry, _nextResolve, _nextPresence, _nextFriendScan, _nextJoinProbe, _nextSendLog;
+    private double _nextInitTry, _nextResolve, _nextPresence, _nextFriendScan, _nextJoinProbe, _nextSendLog, _nextJoinStateLog;
     private bool _warnedResolve;
     private string _presenceState;
     private List<(ulong, string)> _hostingFriends = new();
@@ -164,6 +164,8 @@ internal sealed unsafe class SteamPeer : Peer
                 Hud.Show($"CarrotCoop: friends can join you from their Steam friends list (up to {MaxPlayers} players).");
         }
 
+        SteamAPI_RunCallbacks();
+
         if (_pendingJoin != 0)
         {
             ulong id = _pendingJoin;
@@ -198,6 +200,11 @@ internal sealed unsafe class SteamPeer : Peer
         {
             SendTo(_host, Probe);
             _nextJoinProbe = now + JoinProbeEvery;
+            if (now >= _nextJoinStateLog)
+            {
+                _nextJoinStateLog = now + 10;
+                Plugin.Logger.LogInfo($"Steam join state with {FriendName(_host)}: {SessionState(_host)} (1=connecting, 2=finding route, 3=connected).");
+            }
         }
 
         UpdatePresence(now);
@@ -218,6 +225,7 @@ internal sealed unsafe class SteamPeer : Peer
             _nextInitTry = now + 2;
             if (!TryInit()) return;
         }
+        SteamAPI_RunCallbacks();
         if (now >= _nextFriendScan)
         {
             _nextFriendScan = now + 3;
@@ -301,6 +309,14 @@ internal sealed unsafe class SteamPeer : Peer
         } while (n == _batch.Length);
     }
 
+    private int SessionState(ulong id)
+    {
+        byte* identity = stackalloc byte[IdentitySize];
+        new Span<byte>(identity, IdentitySize).Clear();
+        SteamAPI_SteamNetworkingIdentity_SetSteamID64(identity, id);
+        return SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo(_msgs, identity, IntPtr.Zero, IntPtr.Zero);
+    }
+
     protected override void SendTo(object key, byte[] data)
     {
         if (!Ready || key is not ulong id) return;
@@ -312,7 +328,7 @@ internal sealed unsafe class SteamPeer : Peer
             int result = SteamAPI_ISteamNetworkingMessages_SendMessageToUser(_msgs, identity, p, (uint)data.Length, SendUnreliableNoNagleAutoRestart, Channel);
             if (result != 1 && Now >= _nextSendLog)
             {
-                int state = SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo(_msgs, identity, IntPtr.Zero, IntPtr.Zero);
+                int state = SessionState(id);
                 Plugin.Logger.LogWarning($"Steam send to {FriendName(id)} ({id}) returned {result}; session state {state}. Retrying.");
                 _nextSendLog = Now + 10;
             }
@@ -509,6 +525,7 @@ internal sealed unsafe class SteamPeer : Peer
 
     // ---- steam_api64 flat API ----------------------------------------------------------------------
 
+    [DllImport(Lib)] private static extern void SteamAPI_RunCallbacks();
     [DllImport(Lib)] private static extern IntPtr SteamAPI_SteamUser_v023();
     [DllImport(Lib)] private static extern IntPtr SteamAPI_SteamFriends_v018();
     [DllImport(Lib)] private static extern IntPtr SteamAPI_SteamUtils_v010();

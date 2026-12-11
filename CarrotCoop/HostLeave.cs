@@ -65,7 +65,11 @@ internal static class HostLeave
         if (net.HostSaidBye > 0) why = "The host left the game.";
         else if (Economy.ReadyAt > 0 && now > Economy.ReadyAt)
             foreach (var l in net.Links)
-                if (l.LastReceive > 0 && now - Math.Max(l.LastReceive, _worldAt) > SilentSeconds) { why = $"Lost the host for {SilentSeconds:0} seconds."; break; }
+                if (Peer.HostTimedOut(l, _worldAt, now, SilentSeconds))
+                {
+                    why = l.LastReceive > 0 ? $"Lost the host for {SilentSeconds:0} seconds." : $"The host did not answer for {SilentSeconds:0} seconds.";
+                    break;
+                }
         if (why == null) return;
         Kick(why);
     }

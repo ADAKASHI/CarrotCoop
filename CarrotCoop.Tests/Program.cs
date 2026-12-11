@@ -95,6 +95,7 @@ internal static class Program
         RealUdp();
         JoinStrings();
         JoinProbeRules();
+        HostTimeoutRules();
         UpdateChannelRules();
         Console.WriteLine(_failures == 0 ? "\nAll tests passed." : $"\n{_failures} test(s) failed.");
         return _failures == 0 ? 0 : 1;
@@ -894,6 +895,18 @@ internal static class Program
         Check(!Peer.NeedsJoinProbe(NetMode.Join, null, 10, 10), "Missing host link is ignored");
         host.RemoteSession = 42;
         Check(!Peer.NeedsJoinProbe(NetMode.Join, host, 10, 10), "Knocking stops after the host answers");
+    }
+
+    private static void HostTimeoutRules()
+    {
+        Console.WriteLine("-- Host response timeout");
+        var link = new Link(76561198000000001UL);
+        double start = link.Created;
+        Check(!Peer.HostTimedOut(link, start, start + 10, 45), "A new connection gets time to respond");
+        Check(Peer.HostTimedOut(link, start, start + 46, 45), "A host that never answers times out");
+        link.LastReceive = start + 40;
+        Check(!Peer.HostTimedOut(link, start, start + 46, 45), "A recently answering host stays connected");
+        Check(Peer.HostTimedOut(link, start, start + 90, 45), "A previously connected host can time out too");
     }
 
     private static void UpdateChannelRules()
