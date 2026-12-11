@@ -353,6 +353,9 @@ internal abstract class Peer : IDisposable
     internal static bool NeedsJoinProbe(NetMode mode, Link host, double now, double nextProbe) =>
         mode == NetMode.Join && host != null && host.RemoteSession == 0 && now >= nextProbe;
 
+    internal static bool AcceptsSteamSession(NetMode mode, ulong host, ulong candidate, bool isFriend, bool allowStrangers) =>
+        mode == NetMode.Join ? candidate == host : allowStrangers || isFriend;
+
     internal static bool HostTimedOut(Link link, double worldAt, double now, double timeout)
     {
         double lastContact = Math.Max(worldAt, link.Created);

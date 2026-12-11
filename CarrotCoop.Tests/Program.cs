@@ -96,6 +96,7 @@ internal static class Program
         JoinStrings();
         JoinProbeRules();
         HostTimeoutRules();
+        SteamSessionRules();
         UpdateChannelRules();
         Console.WriteLine(_failures == 0 ? "\nAll tests passed." : $"\n{_failures} test(s) failed.");
         return _failures == 0 ? 0 : 1;
@@ -907,6 +908,17 @@ internal static class Program
         link.LastReceive = start + 40;
         Check(!Peer.HostTimedOut(link, start, start + 46, 45), "A recently answering host stays connected");
         Check(Peer.HostTimedOut(link, start, start + 90, 45), "A previously connected host can time out too");
+    }
+
+    private static void SteamSessionRules()
+    {
+        Console.WriteLine("-- Steam session acceptance");
+        const ulong host = 76561198000000001UL, guest = 76561198000000002UL, stranger = 76561198000000003UL;
+        Check(Peer.AcceptsSteamSession(NetMode.Host, 0, guest, true, false), "Host accepts a Steam friend");
+        Check(!Peer.AcceptsSteamSession(NetMode.Host, 0, stranger, false, false), "Host rejects a stranger by default");
+        Check(Peer.AcceptsSteamSession(NetMode.Host, 0, stranger, false, true), "Host accepts a stranger when enabled");
+        Check(Peer.AcceptsSteamSession(NetMode.Join, host, host, true, false), "Guest accepts the chosen host");
+        Check(!Peer.AcceptsSteamSession(NetMode.Join, host, stranger, true, false), "Guest rejects another peer");
     }
 
     private static void UpdateChannelRules()

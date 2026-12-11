@@ -61,6 +61,7 @@ internal sealed unsafe class SteamPeer : Peer
     private string _presenceState;
     private List<(ulong, string)> _hostingFriends = new();
     private readonly Dictionary<ulong, string> _names = new();
+    private readonly Dictionary<ulong, string> _hostVersions = new();
     private readonly IntPtr[] _batch = new IntPtr[64];
 
     public SteamPeer(NetMode mode, string hostSpec, bool allowStrangers)
@@ -193,11 +194,15 @@ internal sealed unsafe class SteamPeer : Peer
             // side of the session, so their packets get through even without the session hook.
             if (Mode == NetMode.Host && !IsFull)
                 foreach (var f in inGame)
+                {
+                    if (AcceptsSteamSession(Mode, _host, f, true, _allowStrangers)) AcceptSession(f);
                     if (Find(f) == null) SendTo((object)f, Probe);
+                }
         }
 
         if (Mode == NetMode.Join && _host != 0 && NeedsJoinProbe(Mode, Find(_host), now, _nextJoinProbe))
         {
+            AcceptSession(_host);
             SendTo(_host, Probe);
             _nextJoinProbe = now + JoinProbeEvery;
             if (now >= _nextJoinStateLog)
@@ -337,7 +342,7 @@ internal sealed unsafe class SteamPeer : Peer
 
     // ---- Rich presence: the "Join Game" entry in friends' Steam lists ----------------------------------
 
-    private const string KeyConnect = "connect", KeyRole = "carrotcoop", KeyStatus = "status";
+    private const string KeyConnect = "connect", KeyRole = "carrotcoop", KeyStatus = "status", KeyVersion = "carrotcoop-version";
 
     private void UpdatePresence(double now)
     {
@@ -352,6 +357,7 @@ internal sealed unsafe class SteamPeer : Peer
         SetPresence(KeyRole, state);
         SetPresence(KeyConnect, state == "host" ? JoinString.Make(_me) : "");
         SetPresence(KeyStatus, status);
+        SetPresence(KeyVersion, Plugin.Version);
     }
 
     private void SetPresence(string key, string value)
@@ -377,7 +383,15 @@ internal sealed unsafe class SteamPeer : Peer
         }
     }
 
-    // ---- Session requests (called by Steam during the game's SteamAPI_RunCallbacks, main thread) ------
+    private bool AcceptSession(ulong id)
+    {
+        byte* identity = stackalloc byte[IdentitySize];
+        new Span<byte>(identity, IdentitySize).Clear();
+        SteamAPI_SteamNetworkingIdentity_SetSteamID64(identity, id);
+        return SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(_msgs, identity);
+    }
+
+    // ---- Session requests (called by Steam when callbacks are pumped on the main thread) ---------------
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void OnSessionRequest(IntPtr request)
@@ -391,9 +405,9 @@ internal sealed unsafe class SteamPeer : Peer
             bool friend = SteamAPI_ISteamFriends_GetFriendRelationship(self._friends, from) == RelationshipFriend;
             // A full host still accepts the session: the "game is full" reply needs it. Player slots are enforced
             // when packets arrive (Peer.MayCreateLink).
-            bool accept = self.Mode == NetMode.Join ? from == self._host : self._allowStrangers || friend;
-            if (accept) SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(self._msgs, identity);
-            Plugin.Logger.LogInfo($"Steam session request from {self.FriendName(from)} ({from}): {(accept ? "accepted" : "ignored")}");
+            bool accept = AcceptsSteamSession(self.Mode, self._host, from, friend, self._allowStrangers);
+            bool accepted = accept && self.AcceptSession(from);
+            Plugin.Logger.LogInfo($"Steam session request from {self.FriendName(from)} ({from}): {(accepted ? "accepted" : "ignored")}");
         }
         catch { /* never throw into native code */ }
     }
@@ -492,7 +506,16 @@ internal sealed unsafe class SteamPeer : Peer
             if (!SteamAPI_ISteamFriends_GetFriendGamePlayed(_friends, f, info) || (uint)(*(ulong*)info & 0xFFFFFF) != _appId)
                 continue;
             inGame.Add(f);
-            if (FriendPresence(f, KeyRole) == "host") hosting.Add((f, FriendName(f)));
+            if (FriendPresence(f, KeyRole) == "host")
+            {
+                hosting.Add((f, FriendName(f)));
+                string version = FriendPresence(f, KeyVersion);
+                if (version.Length > 0 && (!_hostVersions.TryGetValue(f, out var old) || old != version))
+                {
+                    _hostVersions[f] = version;
+                    Plugin.Logger.LogInfo($"Friend {FriendName(f)} is hosting with CarrotCoop {version}.");
+                }
+            }
         }
         _hostingFriends = hosting;
     }
