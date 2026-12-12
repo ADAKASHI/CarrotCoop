@@ -1,7 +1,7 @@
 # CarrotCoop
 
 > This build uses [ADAKASHI/CarrotCoop](https://github.com/ADAKASHI/CarrotCoop) as its automatic-update channel.
-> Version 0.20.16 fixes save detection while the original menu is hidden.
+> Version 0.20.17 preserves the original menu state and fixes Create world after closing the lobby.
 > Radmin/LAN discovery and the in-game player lobby remain available.
 
 An unofficial co-op mod for **Quadrillion Carrots**: play together with up to 7 friends (8 players) over

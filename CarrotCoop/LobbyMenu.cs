@@ -16,6 +16,7 @@ internal static class LobbyMenu
 {
     private static MenuScreen _menu;
     private static Button _button, _template;
+    private static readonly Dictionary<Button, bool> OriginalButtonStates = new();
     private static GameObject _lobbyRoot;
     private static readonly List<Button> RowButtons = new();
     private static bool _open, _typing, _buttonFailed;
@@ -68,6 +69,9 @@ internal static class LobbyMenu
             _button.onClick.RemoveAllListeners();
             var label = _button.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null) label.text = "CO-OP";
+            OriginalButtonStates.Clear();
+            foreach (var button in _menu.GetComponentsInChildren<Button>(true))
+                OriginalButtonStates[button] = button.gameObject.activeSelf;
             Plugin.Logger.LogInfo("CO-OP button created in the main menu.");
         }
         catch (Exception e)
@@ -108,7 +112,8 @@ internal static class LobbyMenu
             if (screen != null) screen.enabled = false;
             foreach (var button in _lobbyRoot.GetComponentsInChildren<Button>(true)) button.gameObject.SetActive(false);
         }
-        _menu.gameObject.SetActive(false);
+        foreach (var (button, active) in OriginalButtonStates)
+            if (button != null) button.gameObject.SetActive(false);
         _lobbyRoot.SetActive(true);
     }
 
@@ -129,9 +134,8 @@ internal static class LobbyMenu
         if (_menu == null) return;
         _menu.enabled = true;
         _menu.gameObject.SetActive(true);
-        if (_menu._continue != null) _menu._continue.gameObject.SetActive(true);
-        if (_menu._newGame != null) _menu._newGame.gameObject.SetActive(true);
-        if (_button != null) _button.gameObject.SetActive(true);
+        foreach (var (button, active) in OriginalButtonStates)
+            if (button != null) button.gameObject.SetActive(active);
     }
 
     private static List<(string Text, Action Do)> Rows()
@@ -249,7 +253,7 @@ internal static class LobbyMenu
 
     private static void StartGame()
     {
-        var cont = _menu._continue;
+        var cont = _template;
         bool canContinue = cont != null && cont.gameObject.activeInHierarchy && cont.interactable;
         Close();
         if (canContinue) _menu.OnContinueButton();
