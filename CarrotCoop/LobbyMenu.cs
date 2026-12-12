@@ -137,7 +137,7 @@ internal static class LobbyMenu
     private static List<(string Text, Action Do)> Rows()
     {
         var rows = new List<(string, Action)>();
-        bool canContinue = _menu._continue != null && _menu._continue.gameObject.activeInHierarchy && _menu._continue.interactable;
+        bool canContinue = _template != null && _template.gameObject.activeInHierarchy && _template.interactable;
         rows.Add((Plugin.Net.Mode == NetMode.Join ? "Join host world" : canContinue ? "Continue world" : "Create world", StartGame));
         if (Plugin.Net is SteamPeer steam)
         {
