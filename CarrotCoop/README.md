@@ -89,7 +89,7 @@ edition of the game (all the demo, or all the full game). One player hosts; up t
 
 Every other player appears as a little farmer in their own colour, with their Steam name above.
 
-The main-menu **CO-OP** button opens the lobby. With Steam transport it shows your `QCS-...` lobby code: copy it and send
+The main-menu **CO-OP** button (or **L**) opens the lobby. With Steam transport it shows your `QCS-...` lobby code: copy it and send
 it to your friend, or enter their code and press Enter to join. The lobby also lists online Steam friends with an
 **Invite** action for each friend. With Radmin/UDP the same window lists discovered games.
 **F9** shows connected players during gameplay.

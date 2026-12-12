@@ -16,10 +16,11 @@ internal static class LobbyMenu
 {
     private static MenuScreen _menu;
     private static Button _button;
+    private static GameObject _lobbyRoot;
+    private static readonly List<Button> RowButtons = new();
     private static bool _open, _typing, _buttonFailed;
-    private static int _row, _openedFrame;
+    private static int _row, _openedFrame, _page;
     private static double _nextLook, _nextDraw;
-    private static string _drawn = "";
     private static readonly StringBuilder Code = new();
     private static readonly List<char> Typed = new();
     private static readonly object TypedLock = new();
@@ -42,8 +43,12 @@ internal static class LobbyMenu
             if (_menu != null && !_menu.isActiveAndEnabled) _menu = null;
             if (_menu != null && _button == null) CreateButton();
         }
-        if (!_open) return;
         var keyboard = Keyboard.current;
+        if (!_open)
+        {
+            if (keyboard != null && Keys.PressedRaw(keyboard[Key.L])) Open();
+            return;
+        }
         if (keyboard == null) return;
         if (Keys.PressedRaw(keyboard[Key.Escape])) { Close(); return; }
         if (_typing) TypeCode(keyboard);
@@ -75,9 +80,11 @@ internal static class LobbyMenu
     {
         _open = true;
         _row = 0;
+        _page = 0;
         _openedFrame = Time.frameCount;
         _nextDraw = 0;
         Hud.SetPrompt(null);
+        BuildLobbyScreen();
         Plugin.Logger.LogInfo("CO-OP lobby opened.");
     }
 
@@ -85,8 +92,34 @@ internal static class LobbyMenu
     {
         _open = false;
         StopTyping();
-        HudView.SetPanel("");
-        _drawn = "";
+        if (_lobbyRoot != null) _lobbyRoot.SetActive(false);
+        if (_menu != null) _menu.gameObject.SetActive(true);
+    }
+
+    private static void BuildLobbyScreen()
+    {
+        if (_menu == null) return;
+        if (_lobbyRoot == null)
+        {
+            _lobbyRoot = Object.Instantiate(_menu.gameObject, _menu.transform.parent);
+            _lobbyRoot.name = "CarrotCoop Lobby Screen";
+            var screen = _lobbyRoot.GetComponent<MenuScreen>();
+            if (screen != null) screen.enabled = false;
+            foreach (var button in _lobbyRoot.GetComponentsInChildren<Button>(true)) button.gameObject.SetActive(false);
+        }
+        _menu.gameObject.SetActive(false);
+        _lobbyRoot.SetActive(true);
+    }
+
+    private static Transform FindChild(Transform root, string name)
+    {
+        foreach (Transform child in root)
+        {
+            if (child.name == name) return child;
+            var found = FindChild(child, name);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private static List<(string Text, Action Do)> Rows()
@@ -211,18 +244,45 @@ internal static class LobbyMenu
 
     private static void Draw()
     {
-        if (!HudView.Ready && !HudView.Build()) return;
+        if (_lobbyRoot == null) return;
         var rows = Rows();
-        var sb = new StringBuilder();
-        void Line(string text, string color) => sb.Append($"<mark=#000000D0 padding=\"16,16,6,6\"><color=#{color}>{text.Replace("<", "<​")}</color></mark>\n");
-        Line("CO-OP LOBBY", "9BE37B");
-        for (int i = 0; i < rows.Count; i++)
-            Line((i == _row ? "> " : "   ") + rows[i].Text, i == _row ? "FFD966" : "FFFFFF");
-        Line(_typing ? "Type the lobby code, Enter to join, Escape to close" : "Up/Down and Enter, Escape to close", "AAAAAA");
-        var text = sb.ToString();
-        if (text == _drawn) return;
-        _drawn = text;
-        HudView.SetPanel(text);
+        int pages = Math.Max(1, (rows.Count + 4) / 5);
+        _page = Math.Clamp(_page, 0, pages - 1);
+        int start = _page * 5;
+        for (int i = 0; i < 5; i++)
+        {
+            int index = start + i;
+            string text = null;
+            Action action = null;
+            if (index < rows.Count) { text = rows[index].Text; action = rows[index].Do; }
+            else if (pages > 1 && i == 4) { text = "Next page"; action = () => { _page = (_page + 1) % pages; _nextDraw = 0; }; }
+            SetRowButton(i, index, text, action);
+        }
+    }
+
+    private static void SetRowButton(int slot, int index, string text, Action action)
+    {
+        while (RowButtons.Count <= slot)
+        {
+            var template = _menu._continue;
+            var parent = FindChild(_lobbyRoot.transform, template.transform.parent.name) ?? _lobbyRoot.transform;
+            var button = Object.Instantiate(template, parent);
+            button.onClick.RemoveAllListeners();
+            RowButtons.Add(button);
+        }
+        var current = RowButtons[slot];
+        if (text == null) { current.gameObject.SetActive(false); return; }
+        current.gameObject.SetActive(true);
+        current.name = $"CarrotCoop Lobby Row {index}";
+        current.interactable = action != null;
+        var label = current.GetComponentInChildren<TextMeshProUGUI>();
+        if (label != null) { label.text = text; label.color = index == _row ? new Color(1f, 0.85f, 0.35f) : Color.white; }
+    }
+
+    internal static void ActivateRow(int index)
+    {
+        var rows = Rows();
+        if (index >= 0 && index < rows.Count) rows[index].Do?.Invoke();
     }
 }
 
@@ -233,11 +293,13 @@ internal static class LobbyButtonPatch
     private static void BeforeClick(Button __instance)
     {
         if (__instance.name == "CarrotCoop Lobby Button") LobbyMenu.Open();
+        else if (__instance.name.StartsWith("CarrotCoop Lobby Row ") && int.TryParse(__instance.name.Substring(21), out int index)) LobbyMenu.ActivateRow(index);
     }
 
     [HarmonyPrefix, HarmonyPatch(typeof(Button), nameof(Button.OnSubmit))]
     private static void BeforeSubmit(Button __instance)
     {
         if (__instance.name == "CarrotCoop Lobby Button") LobbyMenu.Open();
+        else if (__instance.name.StartsWith("CarrotCoop Lobby Row ") && int.TryParse(__instance.name.Substring(21), out int index)) LobbyMenu.ActivateRow(index);
     }
 }

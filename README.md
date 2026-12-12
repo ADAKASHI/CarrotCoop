@@ -1,7 +1,7 @@
 # CarrotCoop
 
 > This build uses [ADAKASHI/CarrotCoop](https://github.com/ADAKASHI/CarrotCoop) as its automatic-update channel.
-> Version 0.20.11 handles CO-OP through both Button.OnPointerClick and Button.OnSubmit, including keyboard/gamepad.
+> Version 0.20.12 adds the L shortcut for the lobby, plus Unity mouse/Submit handling and Steam invites.
 > Radmin/LAN discovery and the in-game player lobby remain available.
 
 An unofficial co-op mod for **Quadrillion Carrots**: play together with up to 7 friends (8 players) over
