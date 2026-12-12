@@ -180,6 +180,8 @@ public class Plugin : BasePlugin
         {
             try { harmony.PatchAll(typeof(MenuJoinPatch)); }
             catch (Exception e) { Logger.LogWarning($"Joining from the main menu is off (couldn't hook the game): {e.Message}"); }
+            try { harmony.PatchAll(typeof(LobbyButtonPatch)); }
+            catch (Exception e) { Logger.LogWarning($"CO-OP button click hook failed: {e.Message}"); }
         }
 
         Stats.Enabled = Config.Bind("Sync", "Statistics", true,
@@ -406,7 +408,7 @@ public class Plugin : BasePlugin
                        $"economy sync {(EconomyEnabled ? "on" : "off")}, unlock sync {(UnlocksEnabled ? "on" : "off")}");
     }
 
-    internal const string Version = "0.20.9";
+    internal const string Version = "0.20.10";
 
     /// <summary>The game's code and Unity's (the interop assemblies), as opposed to .NET, BepInEx and Harmony.</summary>
     internal static bool IsGameAssembly(System.Reflection.Assembly a)

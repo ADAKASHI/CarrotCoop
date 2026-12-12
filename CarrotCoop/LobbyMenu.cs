@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using HarmonyLib;
 using QuadrillionCarrots.UI;
 using TMPro;
 using UnityEngine;
@@ -41,30 +42,13 @@ internal static class LobbyMenu
             if (_menu != null && !_menu.isActiveAndEnabled) _menu = null;
             if (_menu != null && _button == null) CreateButton();
         }
-        if (!_open)
-        {
-            if (_button != null && _button.isActiveAndEnabled && _button.interactable && Clicked(_button)) Open();
-            return;
-        }
+        if (!_open) return;
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
         if (Keys.PressedRaw(keyboard[Key.Escape])) { Close(); return; }
         if (_typing) TypeCode(keyboard);
         else Navigate(keyboard);
         if (Peer.Now >= _nextDraw) { _nextDraw = Peer.Now + 0.25; Draw(); }
-    }
-
-    private static bool Clicked(Selectable button)
-    {
-        var mouse = Mouse.current;
-        var events = UnityEngine.EventSystems.EventSystem.current;
-        if (mouse == null || events == null || !Keys.PressedRaw(mouse.leftButton)) return false;
-        var data = new UnityEngine.EventSystems.PointerEventData(events) { position = mouse.position.value };
-        var hits = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
-        events.RaycastAll(data, hits);
-        foreach (var hit in hits)
-            if (hit.gameObject == button.gameObject || hit.gameObject.transform.IsChildOf(button.transform)) return true;
-        return false;
     }
 
     private static void CreateButton()
@@ -87,7 +71,7 @@ internal static class LobbyMenu
         }
     }
 
-    private static void Open()
+    internal static void Open()
     {
         _open = true;
         _row = 0;
@@ -239,5 +223,15 @@ internal static class LobbyMenu
         if (text == _drawn) return;
         _drawn = text;
         HudView.SetPanel(text);
+    }
+}
+
+[HarmonyPatch]
+internal static class LobbyButtonPatch
+{
+    [HarmonyPrefix, HarmonyPatch(typeof(Button), nameof(Button.OnPointerClick))]
+    private static void BeforeClick(Button __instance)
+    {
+        if (__instance.name == "CarrotCoop Lobby Button") LobbyMenu.Open();
     }
 }
