@@ -91,7 +91,7 @@ Every other player appears as a little farmer in their own colour, with their St
 
 The main-menu **CO-OP** button (or **L**) opens the lobby. With Steam transport it shows your `QCS-...` lobby code: copy it and send
 it to your friend, or enter their code and press Enter to join. The lobby also lists online Steam friends with an
-**Invite** action for each friend. With Radmin/UDP the same window lists discovered games.
+**Invite** action for each friend. With Radmin/UDP the same window lists discovered games. Use **Create world** for a new save or **Continue world** to let friends enter the current one. **Close** returns to the main menu.
 **F9** shows connected players during gameplay.
 
 **Pausing:** while someone is connected, opening the pause menu doesn't stop the world, so nobody freezes the others.

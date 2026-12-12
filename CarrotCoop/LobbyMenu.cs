@@ -94,7 +94,7 @@ internal static class LobbyMenu
         _open = false;
         StopTyping();
         if (_lobbyRoot != null) _lobbyRoot.SetActive(false);
-        if (_menu != null) _menu.gameObject.SetActive(true);
+        RestoreMainMenu();
     }
 
     private static void BuildLobbyScreen()
@@ -124,9 +124,21 @@ internal static class LobbyMenu
         return null;
     }
 
+    private static void RestoreMainMenu()
+    {
+        if (_menu == null) return;
+        _menu.enabled = true;
+        _menu.gameObject.SetActive(true);
+        if (_menu._continue != null) _menu._continue.gameObject.SetActive(true);
+        if (_menu._newGame != null) _menu._newGame.gameObject.SetActive(true);
+        if (_button != null) _button.gameObject.SetActive(true);
+    }
+
     private static List<(string Text, Action Do)> Rows()
     {
         var rows = new List<(string, Action)>();
+        bool canContinue = _menu._continue != null && _menu._continue.gameObject.activeInHierarchy && _menu._continue.interactable;
+        rows.Add((Plugin.Net.Mode == NetMode.Join ? "Join host world" : canContinue ? "Continue world" : "Create world", StartGame));
         if (Plugin.Net is SteamPeer steam)
         {
             string code = steam.JoinCode;
