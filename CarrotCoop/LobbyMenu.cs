@@ -234,4 +234,10 @@ internal static class LobbyButtonPatch
     {
         if (__instance.name == "CarrotCoop Lobby Button") LobbyMenu.Open();
     }
+
+    [HarmonyPrefix, HarmonyPatch(typeof(Button), nameof(Button.OnSubmit))]
+    private static void BeforeSubmit(Button __instance)
+    {
+        if (__instance.name == "CarrotCoop Lobby Button") LobbyMenu.Open();
+    }
 }
