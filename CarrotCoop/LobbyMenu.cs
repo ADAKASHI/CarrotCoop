@@ -22,6 +22,8 @@ internal static class LobbyMenu
     private static readonly StringBuilder Code = new();
     private static readonly List<char> Typed = new();
     private static readonly object TypedLock = new();
+    private static List<(ulong Id, string Name)> _friends = new();
+    private static double _friendsAt = -10;
     private static Keyboard _hooked;
     private static Il2CppSystem.Action<char> _onText;
 
@@ -55,9 +57,14 @@ internal static class LobbyMenu
     private static bool Clicked(Selectable button)
     {
         var mouse = Mouse.current;
-        if (mouse == null || !Keys.PressedRaw(mouse.leftButton)) return false;
-        var rect = button.GetComponent<RectTransform>();
-        return rect != null && RectTransformUtility.RectangleContainsScreenPoint(rect, mouse.position.value);
+        var events = UnityEngine.EventSystems.EventSystem.current;
+        if (mouse == null || events == null || !Keys.PressedRaw(mouse.leftButton)) return false;
+        var data = new UnityEngine.EventSystems.PointerEventData(events) { position = mouse.position.value };
+        var hits = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+        events.RaycastAll(data, hits);
+        foreach (var hit in hits)
+            if (hit.gameObject == button.gameObject || hit.gameObject.transform.IsChildOf(button.transform)) return true;
+        return false;
     }
 
     private static void CreateButton()
@@ -71,6 +78,7 @@ internal static class LobbyMenu
             _button.onClick.RemoveAllListeners();
             var label = _button.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null) label.text = "CO-OP";
+            Plugin.Logger.LogInfo("CO-OP button created in the main menu.");
         }
         catch (Exception e)
         {
@@ -86,6 +94,7 @@ internal static class LobbyMenu
         _openedFrame = Time.frameCount;
         _nextDraw = 0;
         Hud.SetPrompt(null);
+        Plugin.Logger.LogInfo("CO-OP lobby opened.");
     }
 
     private static void Close()
@@ -110,6 +119,22 @@ internal static class LobbyMenu
                 })));
             else rows.Add(("Steam is starting...", (Action)null));
             rows.Add(($"Join by code: {Code} (Enter to edit)", (Action)StartTyping));
+            if (Peer.Now - _friendsAt > 3)
+            {
+                _friendsAt = Peer.Now;
+                _friends = steam.OnlineFriends(12);
+            }
+            if (_friends.Count == 0) rows.Add(("No friends online to invite", (Action)null));
+            foreach (var friend in _friends)
+            {
+                ulong id = friend.Id;
+                string name = friend.Name;
+                rows.Add(($"Invite {name}", () =>
+                {
+                    bool sent = steam.Invite(id);
+                    Hud.Show(sent ? $"Steam invite sent to {name}." : $"Steam didn't send the invite to {name}.", warn: !sent);
+                }));
+            }
         }
         else if (Plugin.Net is UdpPeer udp && udp.Auto)
         {
