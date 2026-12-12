@@ -61,6 +61,7 @@ internal static class SaveSlots
 
     /// <summary>Which slot is being played (for the log and the stats).</summary>
     public static int Active => _active;
+    internal static bool HasActiveWorld => HasWorld(_active);
 
     // ---- The files ---------------------------------------------------------------------------------------
 

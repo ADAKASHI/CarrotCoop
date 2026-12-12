@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.IO;
 using HarmonyLib;
 using QuadrillionCarrots.UI;
 using TMPro;
@@ -138,10 +139,14 @@ internal static class LobbyMenu
             if (button != null) button.gameObject.SetActive(active);
     }
 
+    private static bool HasSavedWorld => SaveSlots.Enabled
+        ? SaveSlots.HasActiveWorld
+        : File.Exists(Path.Combine(Application.persistentDataPath, "Game", "World.bin"));
+
     private static List<(string Text, Action Do)> Rows()
     {
         var rows = new List<(string, Action)>();
-        bool canContinue = _template != null && _template.gameObject.activeInHierarchy && _template.interactable;
+        bool canContinue = HasSavedWorld;
         rows.Add((Plugin.Net.Mode == NetMode.Join ? "Join host world" : canContinue ? "Continue world" : "Create world", StartGame));
         if (Plugin.Net is SteamPeer steam)
         {
@@ -253,8 +258,7 @@ internal static class LobbyMenu
 
     private static void StartGame()
     {
-        var cont = _template;
-        bool canContinue = cont != null && cont.gameObject.activeInHierarchy && cont.interactable;
+        bool canContinue = HasSavedWorld;
         Close();
         if (canContinue) _menu.OnContinueButton();
         else _menu.OnNewGameButton();
