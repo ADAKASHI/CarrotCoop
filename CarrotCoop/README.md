@@ -89,6 +89,10 @@ edition of the game (all the demo, or all the full game). One player hosts; up t
 
 Every other player appears as a little farmer in their own colour, with their Steam name above.
 
+The main-menu **CO-OP** button opens the lobby. With Steam transport it shows your `QCS-...` lobby code: copy it and send
+it to your friend, or enter their code and press Enter to join. With Radmin/UDP the same window lists discovered games.
+**F9** shows connected players during gameplay.
+
 **Pausing:** while someone is connected, opening the pause menu doesn't stop the world, so nobody freezes the others.
 Your character stands still behind the menu, so stop somewhere safe. Alt-tabbing keeps the game running too. Alone in
 your world, the menu pauses as usual.

@@ -19,6 +19,7 @@
     <Compile Include="..\CarrotCoop.Updater\UpdateChannel.cs" Link="UpdateChannel.cs" />
     <Compile Include="..\CarrotCoop\LanDiscovery.cs" Link="LanDiscovery.cs" />
     <Compile Include="..\CarrotCoop\LanDiscoveryTransport.cs" Link="LanDiscoveryTransport.cs" />
+    <Compile Include="..\CarrotCoop\LobbyCode.cs" Link="LobbyCode.cs" />
     <Compile Include="..\CarrotCoop\Smoothing.cs" Link="Smoothing.cs" />
     <Reference Include="$(BepInExDir)\core\BepInEx.Core.dll" />
   </ItemGroup>

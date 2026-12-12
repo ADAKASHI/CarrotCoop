@@ -50,6 +50,8 @@ internal sealed unsafe class SteamPeer : Peer
     public override string NameOf(Link link) => link.Key is ulong id ? FriendName(id) : null;
     public override ulong LocalId => _me;
     public override string LocalName => _friends != IntPtr.Zero ? Utf8(SteamAPI_ISteamFriends_GetPersonaName(_friends)) : null;
+    public string JoinCode => _me != 0 ? LobbyCode.Encode(_me) : "";
+    public bool JoinByCode(string code) => LobbyCode.TryDecode(code, out ulong id) && JoinFriend(id);
 
     private readonly string _hostSpec;
     private readonly bool _allowStrangers;

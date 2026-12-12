@@ -100,6 +100,7 @@ internal static class Program
         SteamSessionRules();
         LanDiscoveryRules();
         LanDiscoveryV2Rules();
+        LobbyCodeRules();
         UpdateChannelRules();
         Console.WriteLine(_failures == 0 ? "\nAll tests passed." : $"\n{_failures} test(s) failed.");
         return _failures == 0 ? 0 : 1;
@@ -959,6 +960,20 @@ internal static class Program
         {
             Version = "0.20.6", GamePort = 27555, Name = new string('x', 100), Players = 1, MaxPlayers = 8, Nonce = 42,
         }), out _), "Long host names are bounded and decodable");
+    }
+
+    private static void LobbyCodeRules()
+    {
+        Console.WriteLine("-- Steam lobby code");
+        const ulong id = 76561199114784504UL;
+        string code = LobbyCode.Encode(id);
+        Check(code == "QCS-0110-0001-44D0-8EF8", "Steam ID is formatted as grouped hexadecimal");
+        Check(LobbyCode.TryDecode(code, out ulong decoded) && decoded == id, "Lobby code round-trips the host ID");
+        Check(LobbyCode.TryDecode(code.ToLowerInvariant().Replace("-", ""), out decoded) && decoded == id,
+              "Lowercase codes without separators are accepted");
+        Check(!LobbyCode.TryDecode("QCS-0000-0000-0000-0000", out _), "Zero is not a valid Steam lobby");
+        Check(!LobbyCode.TryDecode("QCS-XXXX-94E1-9C5D-7AF8", out _), "Non-hex characters are rejected");
+        Check(!LobbyCode.TryDecode("QCS-0F68-94E1", out _), "Short codes are rejected");
     }
 
     private static void UpdateChannelRules()

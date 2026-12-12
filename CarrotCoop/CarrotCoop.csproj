@@ -27,6 +27,7 @@
     <Reference Include="$(BepInExDir)\interop\Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="$(BepInExDir)\interop\UnityEngine.UI.dll" Private="false" />
     <Reference Include="$(BepInExDir)\interop\UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="$(BepInExDir)\interop\UnityEngine.IMGUIModule.dll" Private="false" />
     <Reference Include="$(BepInExDir)\interop\UnityEngine.TextRenderingModule.dll" Private="false" />
     <Reference Include="$(BepInExDir)\interop\Unity.InputSystem.dll" Private="false" />
     <Reference Include="$(BepInExDir)\interop\UnityEngine.AIModule.dll" Private="false" />
