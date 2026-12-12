@@ -15,7 +15,7 @@ namespace CarrotCoop;
 internal static class LobbyMenu
 {
     private static MenuScreen _menu;
-    private static Button _button;
+    private static Button _button, _template;
     private static GameObject _lobbyRoot;
     private static readonly List<Button> RowButtons = new();
     private static bool _open, _typing, _buttonFailed;
@@ -62,6 +62,7 @@ internal static class LobbyMenu
         try
         {
             var template = _menu._continue;
+            _template = template;
             _button = Object.Instantiate(template, template.transform.parent);
             _button.name = "CarrotCoop Lobby Button";
             _button.onClick.RemoveAllListeners();
@@ -264,7 +265,7 @@ internal static class LobbyMenu
     {
         while (RowButtons.Count <= slot)
         {
-            var template = _menu._continue;
+            var template = _template;
             var parent = FindChild(_lobbyRoot.transform, template.transform.parent.name) ?? _lobbyRoot.transform;
             var button = Object.Instantiate(template, parent);
             button.onClick.RemoveAllListeners();
