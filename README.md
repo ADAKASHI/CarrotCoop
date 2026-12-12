@@ -1,7 +1,7 @@
 # CarrotCoop
 
 > This build uses [ADAKASHI/CarrotCoop](https://github.com/ADAKASHI/CarrotCoop) as its automatic-update channel.
-> Version 0.20.7 adds a CO-OP button to the main menu and Steam lobby codes (QCS-...).
+> Version 0.20.8 adds a clickable CO-OP button without IL2CPP delegate hooks, plus Steam lobby codes (QCS-...).
 > Radmin/LAN discovery and the in-game player lobby remain available.
 
 An unofficial co-op mod for **Quadrillion Carrots**: play together with up to 7 friends (8 players) over

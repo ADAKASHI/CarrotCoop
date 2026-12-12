@@ -4,7 +4,6 @@ using System.Text;
 using QuadrillionCarrots.UI;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -40,13 +39,25 @@ internal static class LobbyMenu
             if (_menu != null && !_menu.isActiveAndEnabled) _menu = null;
             if (_menu != null && _button == null) CreateButton();
         }
-        if (!_open) return;
+        if (!_open)
+        {
+            if (_button != null && _button.isActiveAndEnabled && _button.interactable && Clicked(_button)) Open();
+            return;
+        }
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
         if (Keys.PressedRaw(keyboard[Key.Escape])) { Close(); return; }
         if (_typing) TypeCode(keyboard);
         else Navigate(keyboard);
         if (Peer.Now >= _nextDraw) { _nextDraw = Peer.Now + 0.25; Draw(); }
+    }
+
+    private static bool Clicked(Selectable button)
+    {
+        var mouse = Mouse.current;
+        if (mouse == null || !Keys.PressedRaw(mouse.leftButton)) return false;
+        var rect = button.GetComponent<RectTransform>();
+        return rect != null && RectTransformUtility.RectangleContainsScreenPoint(rect, mouse.position.value);
     }
 
     private static void CreateButton()
@@ -58,7 +69,6 @@ internal static class LobbyMenu
             _button = Object.Instantiate(template, template.transform.parent);
             _button.name = "CarrotCoop Lobby Button";
             _button.onClick.RemoveAllListeners();
-            _button.onClick.AddListener((UnityAction)(Action)Open);
             var label = _button.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null) label.text = "CO-OP";
         }
