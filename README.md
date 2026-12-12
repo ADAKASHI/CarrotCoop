@@ -1,8 +1,8 @@
 # CarrotCoop
 
 > This build uses [ADAKASHI/CarrotCoop](https://github.com/ADAKASHI/CarrotCoop) as its automatic-update channel.
-> Version 0.20.5 discovers CarrotCoop hosts on the same Radmin/UDP network and joins them with F7.
-> It also actively accepts Steam sessions and recovers when a host never answers.
+> Version 0.20.6 adds a Radmin/LAN lobby with discovered game metadata and connected-player details.
+> Discovery uses a separate UDP port (game port + 1), multicast queries and unicast replies.
 
 An unofficial co-op mod for **Quadrillion Carrots**: play together with up to 7 friends (8 players) over
 Steam. One player hosts; friends join from their Steam friends list. No port forwarding, no

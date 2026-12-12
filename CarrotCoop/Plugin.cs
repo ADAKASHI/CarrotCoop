@@ -59,8 +59,7 @@ public class Plugin : BasePlugin
             "Auto mode: key that joins the Steam friend shown in the on-screen prompt (a Unity Input System key name).").Value;
         var transport = Config.Bind("Network", "Transport", Transport.Steam,
             "Steam = connect through Steam (no IP or port forwarding; HostAddress is the host's Steam name or " +
-            "SteamID64). Udp = LAN/Radmin; Auto discovers hosts, Join uses HostAddress, and Host may need Port " +
-            "Echo mode always uses Udp.").Value;
+            "SteamID64). Udp = direct IP or LAN/Radmin discovery (discovery uses Port+1). Echo always uses Udp.").Value;
         var port = Config.Bind("Network", "Port", 27555, "UDP port the host listens on (Udp transport only).").Value;
         var host = Config.Bind("Network", "HostAddress", "",
             "Join mode only. Steam transport: the host's Steam name as shown in your friends list, or their " +
@@ -407,7 +406,7 @@ public class Plugin : BasePlugin
                        $"economy sync {(EconomyEnabled ? "on" : "off")}, unlock sync {(UnlocksEnabled ? "on" : "off")}");
     }
 
-    internal const string Version = "0.20.5";
+    internal const string Version = "0.20.6";
 
     /// <summary>The game's code and Unity's (the interop assemblies), as opposed to .NET, BepInEx and Harmony.</summary>
     internal static bool IsGameAssembly(System.Reflection.Assembly a)

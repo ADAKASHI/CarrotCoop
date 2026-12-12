@@ -34,8 +34,10 @@ internal static class LanJoin
             return;
         }
 
-        var (endpoint, name) = udp.HostingFriends[0];
-        Hud.SetPrompt($"{name} ({endpoint.Address}) is hosting over Radmin/UDP. Press {Invites.JoinKey} to join them.");
+        var game = udp.DiscoveredHosts[0];
+        var endpoint = game.EndPoint;
+        var name = game.Name;
+        Hud.SetPrompt($"{name} ({endpoint.Address}), {game.Players}/{game.MaxPlayers} players, v{game.Version}, {game.PingMs} ms. Press {Invites.JoinKey} to join over Radmin/UDP.");
         var keyboard = Keyboard.current;
         if (keyboard != null && Keys.Pressed(keyboard[Invites.JoinKey]) && udp.JoinFriend(endpoint))
             Start($"Joining {name} over Radmin/UDP: loading your save first...");

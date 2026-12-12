@@ -11,6 +11,7 @@ namespace CarrotCoop
     internal static class Plugin
     {
         internal static ManualLogSource Logger = new("test");
+        internal const string Version = "test";
     }
 
     /// <summary>In-memory transport for deterministic tests: random delay (so packets reorder), optional loss, blocking.</summary>
@@ -98,6 +99,7 @@ internal static class Program
         HostTimeoutRules();
         SteamSessionRules();
         LanDiscoveryRules();
+        LanDiscoveryV2Rules();
         UpdateChannelRules();
         Console.WriteLine(_failures == 0 ? "\nAll tests passed." : $"\n{_failures} test(s) failed.");
         return _failures == 0 ? 0 : 1;
@@ -860,8 +862,8 @@ internal static class Program
         Check(WaitFor(() => { TickAll(); return host.ForeignVersionSeen; }), "Packets from an older mod version are detected");
 
         // Joining by name ("localhost" resolves to IPv6 first on Windows).
-        using var host2 = new UdpPeer(NetMode.Host, port + 1, "");
-        using var join2 = new UdpPeer(NetMode.Join, port + 1, "localhost");
+        using var host2 = new UdpPeer(NetMode.Host, port + 10, "");
+        using var join2 = new UdpPeer(NetMode.Join, port + 10, "localhost");
         Check(WaitFor(() => { join2.Send(Ps); host2.Tick(); return host2.Incoming.Count > 0; }), "Joining by host name works");
 
         // Echo mode talks to itself.
@@ -927,10 +929,36 @@ internal static class Program
         Console.WriteLine("-- Radmin UDP discovery");
         var packet = LanDiscovery.Encode("ЛЕХА");
         Check(LanDiscovery.TryDecode(packet, out string name) && name == "ЛЕХА", "Discovery packet round-trips a host name");
-        Check(!LanDiscovery.TryDecode(Peer.Probe, out _), "Steam probes are not discovery packets");
+        Check(!LanDiscovery.TryDecode(Peer.Probe, out _), "Steam probes are not discovery queries");
         Check(!LanDiscovery.TryDecode(packet[..^1], out _), "Truncated discovery packets are rejected");
         Check(!LanDiscovery.TryDecode(new byte[] { 1, 2, 3 }, out _), "Short invalid packets are rejected");
         Check(LanDiscovery.TryDecode(LanDiscovery.Encode(new string('x', 100)), out _), "Long names are bounded and decodable");
+    }
+
+    private static void LanDiscoveryV2Rules()
+    {
+        Console.WriteLine("-- Radmin UDP discovery v2");
+        var query = LanDiscovery.EncodeQuery(42);
+        Check(LanDiscovery.TryDecodeQuery(query, out uint nonce) && nonce == 42, "Discovery query round-trips its nonce");
+        Check(!LanDiscovery.TryDecodeQuery(Peer.Probe, out _), "Steam probes are not discovery queries");
+        var response = LanDiscovery.EncodeResponse(new LanHost
+        {
+            Version = "0.20.6", GamePort = 27555, Name = "ЛЕХА", Players = 1, MaxPlayers = 8, Nonce = 42,
+        });
+        Check(LanDiscovery.TryDecodeResponse(response, out var host) && host.Version == "0.20.6" && host.GamePort == 27555 &&
+              host.Name == "ЛЕХА" && host.Players == 1 && host.MaxPlayers == 8 && host.Nonce == 42,
+              "Discovery response round-trips all lobby metadata");
+        Check(!LanDiscovery.TryDecodeResponse(response[..^1], out _), "Truncated responses are rejected");
+        var badPort = (byte[])response.Clone(); badPort[8] = badPort[9] = 0;
+        Check(!LanDiscovery.TryDecodeResponse(badPort, out _), "Port zero is rejected");
+        var badPlayers = (byte[])response.Clone(); badPlayers[10] = 9;
+        Check(!LanDiscovery.TryDecodeResponse(badPlayers, out _), "More players than capacity is rejected");
+        var badText = (byte[])response.Clone(); badText[^1] = 0xFF;
+        Check(!LanDiscovery.TryDecodeResponse(badText, out _), "Invalid UTF-8 is rejected");
+        Check(LanDiscovery.TryDecodeResponse(LanDiscovery.EncodeResponse(new LanHost
+        {
+            Version = "0.20.6", GamePort = 27555, Name = new string('x', 100), Players = 1, MaxPlayers = 8, Nonce = 42,
+        }), out _), "Long host names are bounded and decodable");
     }
 
     private static void UpdateChannelRules()

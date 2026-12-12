@@ -23,7 +23,7 @@ their own copy of the game.
 | Carrying robots | Any player can pick a robot up and put it down; the host's game runs it |
 | Text chat | **Enter**: type a message, Enter sends, Escape cancels. The game's controls pause while you type. Messages show in the message list and over the sender's figure |
 | Quick chat | **F6**: a short list of phrases with gestures (arrow keys, Enter). The text shows over your figure |
-| Player list | **F9**: who's here and their ping, where they are, friends you can join. The host can invite friends (Steam's invite window, or a list if the Steam overlay is off), remove someone (Delete twice) and change the number of places (Left/Right). A joiner can choose to keep the co-op world as their save after leaving |
+| Player list / lobby | **F9**: connected players with address, version, role and ping, plus discovered Radmin/LAN games with host name, IP, version, player count and response time. The host can invite friends (Steam's invite window, or a list if the Steam overlay is off), remove someone (Delete twice) and change the number of places (Left/Right). A joiner can choose to keep the co-op world as their save after leaving |
 | Tutorial | Progress on tutorial objectives counts for everyone as you go |
 | Physics | Walk into a carrot box to push it, whoever's game runs it. Another player's explosion throws you about if you're close, as alone |
 | Smoothness | Other players are shown just far enough behind to stay smooth on their connection |
@@ -117,9 +117,10 @@ Settings are in `<game folder>\BepInEx\config\local.carrotcoop.cfg` (created the
 
 - **Fixed roles over Steam:** host `Mode = Host`; joiner `Mode = Join` and `HostAddress = <host's Steam name or
   SteamID64>`.
-- **Radmin VPN / LAN discovery:** both set `Transport = Udp` and `Mode = Auto`. Each player advertises a host on the
-  local network; the main menu shows discovered games and **F7** joins the first one. No IP address is needed. If
-  broadcast traffic is blocked, use the fixed roles below instead.
+- **Radmin VPN / LAN discovery:** both set `Transport = Udp` and `Mode = Auto`. The game uses **27556** for
+  discovery when gameplay uses **27555** (in general, `Port + 1`). Broadcast and multicast queries are sent through
+  active interfaces; hosts answer directly with their name, version, player count and address. The main menu and the
+  F9 lobby show discovered games; **F7** joins the first one. No IP address is needed. If discovery is blocked, use fixed roles below.
 - **Direct connection without Steam:** both set `Transport = Udp`; host `Mode = Host`; joiner `Mode = Join` and
   `HostAddress = <host's IP>`, both with the same `Port` (default 27555).
   - Same home network: use the host's local IP (`ipconfig` → "IPv4 Address"); allow the game through Windows

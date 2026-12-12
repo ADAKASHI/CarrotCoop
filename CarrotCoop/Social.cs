@@ -305,6 +305,7 @@ internal static class Social
     {
         var rows = new List<(string, uint, Action)>();
         rows.Add(($"{Connection.LocalName} (you{(Net.Mode == NetMode.Host ? ", host" : "")})", 0, null));
+        rows.Add(($"Connection: {Net.Status}", 0, null));
         if (Net.Mode == NetMode.Host)
             foreach (var l in Net.Links)
             {
@@ -312,12 +313,12 @@ internal static class Social
                 uint s = l.RemoteSession;
                 string ping = !l.Alive ? "silent" : l.Rtt > 0 ? $"{l.Rtt * 1000:0} ms" : "";
                 string kick = _confirmKick == s && Peer.Now < _confirmUntil ? "   Delete again to remove" : "";
-                rows.Add(($"{Connection.NameOf(s)}  {ping}{Version(s)}{kick}", s, () => Point(s)));
+                rows.Add(($"{Connection.NameOf(s)} [{l.Key}]  {ping}{Version(s)}{kick}", s, () => Point(s)));
             }
         else
         {
             uint host = Net.Links.Count > 0 ? Net.Links[0].RemoteSession : 0;
-            if (host != 0) rows.Add(($"{Connection.NameOf(host)} (host)  {Net.Links[0].Rtt * 1000:0} ms{Version(host)}", host, () => Point(host)));
+            if (host != 0) rows.Add(($"{Connection.NameOf(host)} (host) [{Net.Links[0].Key}]  {Net.Links[0].Rtt * 1000:0} ms{Version(host)}", host, () => Point(host)));
             foreach (var s in Connection.SessionsPresent)
                 if (s != host) { uint who = s; rows.Add(($"{Connection.NameOf(s)}{Version(s)}", s, () => Point(who))); }
         }
@@ -339,6 +340,16 @@ internal static class Social
                 var friend = id;
                 rows.Add(($"Join {name}'s game", 0, () => { _panel = Panel.None; steam.JoinFriend(friend); }));
             }
+        if (Net is UdpPeer udp && udp.Auto && !udp.Busy)
+        {
+            if (udp.DiscoveredHosts.Count == 0) rows.Add(("Searching for Radmin/LAN games...", 0, null));
+            foreach (var host in udp.DiscoveredHosts)
+            {
+                var endpoint = host.EndPoint;
+                rows.Add(($"Join {host.Name} [{endpoint.Address}] {host.PingMs} ms, {host.Players}/{host.MaxPlayers} players, v{host.Version}", 0,
+                    () => { _panel = Panel.None; udp.JoinFriend(endpoint); }));
+            }
+        }
         return rows;
     }
 
@@ -362,7 +373,7 @@ internal static class Social
         return rows;
     }
 
-    private static string Version(uint s) => Versions.TryGetValue(s, out var v) && v != Plugin.Version ? $"  (version {v})" : "";
+    private static string Version(uint s) => Versions.TryGetValue(s, out var v) ? $" v{v}" : " v?";
 
     /// <summary>Show where they are.</summary>
     private static void Point(uint session)
