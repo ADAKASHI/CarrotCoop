@@ -1,7 +1,7 @@
 # CarrotCoop
 
 > This build uses [ADAKASHI/CarrotCoop](https://github.com/ADAKASHI/CarrotCoop) as its automatic-update channel.
-> Version 0.20.13 fixes lobby button templates and keeps the lobby in the game's own menu style.
+> Version 0.20.14 fixes IL2CPP child traversal in the game-styled lobby.
 > Radmin/LAN discovery and the in-game player lobby remain available.
 
 An unofficial co-op mod for **Quadrillion Carrots**: play together with up to 7 friends (8 players) over

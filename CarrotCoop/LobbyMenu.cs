@@ -114,8 +114,9 @@ internal static class LobbyMenu
 
     private static Transform FindChild(Transform root, string name)
     {
-        foreach (Transform child in root)
+        for (int i = 0; i < root.childCount; i++)
         {
+            var child = root.GetChild(i);
             if (child.name == name) return child;
             var found = FindChild(child, name);
             if (found != null) return found;
